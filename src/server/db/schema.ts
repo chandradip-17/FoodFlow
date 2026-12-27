@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean, check, doublePrecision, index, integer, jsonb, numeric, pgEnum, pgTable,
+  boolean, check, customType, doublePrecision, index, integer, jsonb, numeric, pgEnum, pgTable,
   primaryKey, serial, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
@@ -66,6 +66,15 @@ export const rateLimits = pgTable("rate_limits", {
   windowStart: ts("window_start").notNull(),
   hits: integer("hits").notNull().default(1),
 }, (t) => [primaryKey({ columns: [t.key, t.windowStart] })]);
+
+const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({ dataType: () => "bytea", fromDriver: (v) => Buffer.from(v) });
+
+/** Menu photos when no object storage is configured. Works on hosts without a writable disk. */
+export const uploads = pgTable("uploads", {
+  name: text("name").primaryKey(),
+  bytes: bytea("bytes").notNull(),
+  createdAt: createdAt(),
+});
 
 export const addresses = pgTable("addresses", {
   id: id(),

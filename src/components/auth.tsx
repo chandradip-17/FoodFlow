@@ -101,7 +101,8 @@ export function SignupForm({ initialRole, next }: { initialRole: SignupRole; nex
 export function ForgotForm() {
   const { errors, busy, submit, setBusy } = useSubmit();
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState<{ demoLink?: string } | null>(null);
+  const [sent, setSent] = useState<{ demoLink?: string; noEmail?: true } | null>(null);
+  if (sent?.noEmail && !sent.demoLink) return <div role="status"><h1 className="display text-4xl">Email is not set up</h1><p className="mt-3 text-muted">This site cannot send reset links yet, so nothing was sent. On the demo site you can create a new account instead.</p></div>;
   if (sent) return <div role="status"><h1 className="display text-4xl">Check your email</h1><p className="mt-3 text-muted">If {email} has an account, a reset link is on its way. It works for 30 minutes.</p>{sent.demoLink && <p className="mt-5 rounded-2xl bg-amber-soft p-4 text-amber-ink">Demo mode sends no email. <Link href={sent.demoLink} className="font-semibold underline underline-offset-4">Open the reset link</Link></p>}</div>;
   return (
     <>

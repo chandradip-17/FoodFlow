@@ -34,8 +34,18 @@ async function insertAll<T extends object>(db: Db, table: Parameters<Db["insert"
   for (let i = 0; i < rows.length; i += size) await db.insert(table).values(rows.slice(i, i + size) as never);
 }
 
+/** Several server instances can start or reset at once: one works, the others wait and then see its result. */
+const locked = (db: Db, fn: (tx: Db) => Promise<void>) => db.transaction(async (tx) => {
+  await tx.execute(sql`select pg_advisory_xact_lock(20261)`);
+  await fn(tx as unknown as Db);
+});
+export const seedIfEmpty = (db: Db) => locked(db, async (tx) => {
+  if (!(await tx.select({ id: s.restaurants.id }).from(s.restaurants).limit(1)).length) await seed(tx);
+});
+export const reseed = (db: Db) => locked(db, async (tx) => { await wipe(tx); await seed(tx); });
+
 export async function wipe(db: Db) {
-  await db.execute(sql`truncate users, restaurants, coupons, rate_limits, payment_events, mealmate_messages restart identity cascade`);
+  await db.execute(sql`truncate users, restaurants, coupons, rate_limits, payment_events, mealmate_messages, uploads restart identity cascade`);
 }
 
 export async function seed(db: Db, now = new Date()) {

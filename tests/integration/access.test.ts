@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { authenticate, register, requestReset, resetPassword } from "@/server/auth/service";
+import { readImage, storeImage } from "@/server/storage";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, ROLES } from "@/lib/demo";
 import { getOrder } from "@/server/services/orders";
 import { setUserStatus } from "@/server/services/admin";
@@ -20,7 +21,8 @@ describe("accounts", () => {
     expect(await code(authenticate("nobody@example.test", "wrong"))).toBe("bad_credentials");
   });
   it("resets a password once per link", async () => {
-    await register({ role: "customer", email: "reset@example.test", password: "first password", fullName: "Reset Me" });
+    const { id } = await register({ role: "customer", email: "reset@example.test", password: "first password", fullName: "Reset Me" });
+    await (await getDb()).update(s.users).set({ isDemo: true }).where(eq(s.users.id, id));
     const token = new URL((await requestReset("reset@example.test")).demoLink!, "http://x").searchParams.get("token")!;
     await resetPassword(token, "second password");
     expect(await code(authenticate("reset@example.test", "first password"))).toBe("bad_credentials");
@@ -30,7 +32,22 @@ describe("accounts", () => {
   it("never reveals a reset link outside demo mode", async () => {
     vi.stubEnv("DEMO_MODE", "false");
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await requestReset("reset@example.test")).toEqual({});
+    expect(await requestReset("reset@example.test")).toEqual({ noEmail: true });
+  });
+  it("never shows a visitor's reset link on a public demo site", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await register({ role: "customer", email: "visitor@example.test", password: "some password", fullName: "Visitor" });
+    expect(await requestReset("visitor@example.test")).toEqual(await requestReset("nobody@example.test"));
+    expect(await requestReset("visitor@example.test")).toEqual({ noEmail: true });
+  });
+  it("stores a menu photo and reads the same bytes back", async () => {
+    const bytes = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(Array.from({ length: 256 }, (_, i) => i))]);
+    const url = await storeImage(new File([bytes], "photo.png"));
+    const image = await readImage(url.split("/").pop()!);
+    expect(image.type).toBe("image/png");
+    expect(Buffer.compare(Buffer.from(image.bytes), bytes)).toBe(0);
+    expect(await code(readImage("../../.env"))).toBe("not_found");
+    expect(await code(storeImage(new File(["<svg/>"], "photo.png")))).toBe("type");
   });
   it("locks out a suspended customer", async () => {
     const { id } = await register({ role: "customer", email: "out@example.test", password: "some password", fullName: "Out" });

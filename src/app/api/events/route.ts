@@ -7,6 +7,9 @@ import { restaurantOf } from "@/server/services/partner";
 import { ROLES, type Role } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+/** Close before a serverless host cuts the request off. The browser reconnects by itself in 2 seconds. */
+const LIFETIME = 280_000;
 
 /** Server-sent events. Topics come from the session, never from the client. */
 export async function GET(req: NextRequest) {
@@ -25,8 +28,10 @@ export async function GET(req: NextRequest) {
         const send = (text: string) => { try { controller.enqueue(encoder.encode(text)); } catch { stop(); } };
         const unsubscribe = await subscribe(topics, (event) => send(`data: ${JSON.stringify(event)}\n\n`));
         const beat = setInterval(() => send(": keep-alive\n\n"), 20_000);
-        stop = () => { clearInterval(beat); unsubscribe(); };
-        req.signal.addEventListener("abort", () => { stop(); try { controller.close(); } catch { /* already closed */ } });
+        const end = () => { stop(); try { controller.close(); } catch { /* already closed */ } };
+        const expiry = setTimeout(end, LIFETIME);
+        stop = () => { clearInterval(beat); clearTimeout(expiry); unsubscribe(); };
+        req.signal.addEventListener("abort", end);
         send("retry: 2000\nevent: ready\ndata: {}\n\n");
       },
       cancel: () => stop(),

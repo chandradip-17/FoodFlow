@@ -27,7 +27,7 @@ async function openEmbedded(dir: string): Promise<Handle> {
 async function openRemote(url: string): Promise<Handle> {
   const { default: postgres } = await import("postgres");
   const { drizzle } = await import("drizzle-orm/postgres-js");
-  const client = postgres(url, { max: 10, prepare: false });
+  const client = postgres(url, { max: 5, idle_timeout: 20, connect_timeout: 15, prepare: false });
   return {
     db: drizzle(client, { schema }) as unknown as Db,
     listen: (channel, fn) => client.listen(channel, fn),
@@ -37,10 +37,11 @@ async function openRemote(url: string): Promise<Handle> {
 
 async function open(): Promise<Handle> {
   const e = env();
+  if (!e.DATABASE_URL && process.env.VERCEL) throw new Error("DATABASE_URL is not set. Vercel has no writable disk for the embedded database; add a Postgres connection string in the project's environment variables.");
   const handle = e.DATABASE_URL ? await openRemote(e.DATABASE_URL) : await openEmbedded(e.PGLITE_DIR ?? "./.data/pg");
   if (isDemo()) {
     const [{ n }] = await handle.db.select({ n: sql<number>`count(*)::int` }).from(schema.restaurants);
-    if (n === 0) await (await import("./seed")).seed(handle.db);
+    if (n === 0) await (await import("./seed")).seedIfEmpty(handle.db);
     else await extendDemoOffers(handle.db);
   }
   return handle;

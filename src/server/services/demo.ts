@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "../db";
 import * as s from "../db/schema";
-import { seed, wipe } from "../db/seed";
+import { reseed } from "../db/seed";
 import { isDemo } from "../env";
 import { conflict, notFound } from "../errors";
 import { respondToOffer } from "./delivery";
@@ -28,7 +28,7 @@ const g = globalThis as typeof globalThis & { __resetting?: Promise<void> };
 export async function resetDemo() {
   requireDemo();
   // Two people pressing reset at once must share one reset.
-  g.__resetting ??= (async () => { const db = await getDb(); await wipe(db); await seed(db); })().finally(() => { g.__resetting = undefined; });
+  g.__resetting ??= getDb().then(reseed).finally(() => { g.__resetting = undefined; });
   return g.__resetting;
 }
 /** Plays the next real step as whoever would do it. Recorded in the history as "simulator". */

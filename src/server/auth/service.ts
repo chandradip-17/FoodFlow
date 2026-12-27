@@ -43,26 +43,28 @@ export async function register(input: z.infer<typeof signupSchema>) {
   });
 }
 
-/** Returns a link only in demo mode, where there is no inbox to read. Production sends email. */
-export async function requestReset(email: string): Promise<{ demoLink?: string }> {
+/** Built-in demo accounts have no inbox, so demo mode shows their link. Anyone else only ever gets an email: showing it would hand their account to a stranger. */
+export async function requestReset(email: string): Promise<{ demoLink?: string; noEmail?: true }> {
   const db = await getDb();
+  const e = env();
+  // The same for every address, so it says nothing about who has an account.
+  const result = e.RESEND_API_KEY && e.EMAIL_FROM ? {} : { noEmail: true as const };
   const [user] = await db.select().from(s.users).where(eq(s.users.email, email));
-  if (!user || user.status !== "active" || (user.isDemo && !isDemo())) return {};
+  if (!user || user.status !== "active" || (user.isDemo && !isDemo())) return result;
   const token = newToken();
   await db.insert(s.passwordResets).values({ tokenHash: sha256(token), userId: user.id, expiresAt: new Date(Date.now() + 30 * 6e4) });
   const path = `/reset-password?token=${token}`;
-  if (isDemo()) return { demoLink: path };
-  const e = env();
-  if (!e.RESEND_API_KEY || !e.EMAIL_FROM) {
+  if (user.isDemo) return { demoLink: path };
+  if (result.noEmail) {
     console.error("Password reset requested but RESEND_API_KEY / EMAIL_FROM are not configured; no email was sent.");
-    return {};
+    return result;
   }
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST", headers: { Authorization: `Bearer ${e.RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: e.EMAIL_FROM, to: email, subject: "Reset your FoodFlow password", text: `Use this link within 30 minutes to choose a new password:\n\n${e.APP_URL}${path}\n\nIf you did not ask for this, ignore this email.` }),
   });
   if (!res.ok) console.error("Password reset email failed", res.status);
-  return {};
+  return result;
 }
 
 export async function resetPassword(token: string, password: string) {
