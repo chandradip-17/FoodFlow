@@ -17,10 +17,10 @@ flowchart LR
     L[Pure logic<br/>pricing, optimizer, status rules]
     E[Event stream<br/>/api/events]
   end
-  DB[(Postgres<br/>embedded or Supabase)]
+  DB[(Postgres<br/>embedded, Neon or other)]
   LLM[Language model<br/>optional]
   PAY[Razorpay test mode<br/>or simulator]
-  IMG[Supabase Storage<br/>or local folder]
+  IMG[Supabase Storage<br/>or the database]
   C & K & R & A --> P & API
   P & API --> S --> L
   S --> DB

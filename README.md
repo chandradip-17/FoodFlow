@@ -63,7 +63,7 @@ Everything is optional locally. Copy `.env.example` to `.env.local` to change so
 | `DATABASE_URL` | Any Postgres. Empty means the embedded one. |
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` | Language model for MealMate |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Online payment |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` | Photo storage. Empty means `./.data/uploads`. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` | Photo storage. Empty means photos go in the database. |
 | `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL` | Password reset email |
 
 ## Commands
@@ -108,7 +108,7 @@ tests/              unit/, integration/, e2e/
 
 ## Known limits
 
-- The hosted paths (Supabase or other remote Postgres, Razorpay, a live language model, Resend) are written but have not been run against real accounts. Test them before relying on them.
+- Vercel with Neon Postgres is in use for the public demo. The other hosted paths (Supabase, Razorpay, a live language model, Resend) are written but have not been run against real accounts. Test them before relying on them.
 - Sign-in is FoodFlow's own, not Supabase Auth. Supabase is used as the Postgres host and for photos.
 - The delivery area is Bengaluru, with fixed neighbourhoods. Distances are straight lines adjusted for roads, not turn-by-turn routes.
 - If Razorpay refuses a refund, the order stays marked as paid and the failure is only written to the server log. Someone has to follow it up.
